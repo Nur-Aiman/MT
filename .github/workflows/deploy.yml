@@ -37,9 +37,9 @@ jobs:
       env:
         HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
       run: |
-        heroku auth:token
         DATABASE_URL=$(heroku config:get DATABASE_URL -a aiman-db)
-        echo "DATABASE_URL=${DATABASE_URL}" >> $GITHUB_ENV
+        echo "::add-mask::$DATABASE_URL"
+        echo "DATABASE_URL=${DATABASE_URL}" >> "$GITHUB_ENV"
 
     - name: Run setup script
       run: |
