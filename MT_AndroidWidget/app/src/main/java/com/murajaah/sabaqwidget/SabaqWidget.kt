@@ -77,8 +77,8 @@ class SabaqWidget: GlanceAppWidget() {
             val visibleError=error?.takeUnless { !showMalay && it == "Terjemahan belum tersedia" }
             Text(if(visibleError!=null) "$visibleError · cached: $stamp" else stamp, style=TextStyle(color=secondary,fontSize=10.sp),maxLines=2)
             // A separate row keeps buttons tappable on the narrow cover-screen widget.
-            val compact = LocalSize.current.width < 320.dp
-            val toggleLabel = if (showMalay) "Hide Malay" else "Show Malay"
+            val compact = LocalSize.current.width < 360.dp
+            val toggleLabel = if (showMalay) "Hide Translation" else "Show Translation"
             if (compact) {
                 Button(toggleLabel, actionRunCallback<ToggleMalayAction>(), modifier=GlanceModifier.fillMaxWidth())
             }
