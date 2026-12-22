@@ -39,25 +39,37 @@ class SabaqWidget: GlanceAppWidget() {
 
     @Composable private fun Content(data: JSONObject?, updated: Long, error: String?, configured:Boolean) {
         val title = if (data == null) "Sabaq" else "${data.optString("chapterName")} · ${data.optInt("beginning")}–${data.optInt("ending")}"
-        val white = ColorProvider(Color(0xFFF5F2E9))
-        Column(GlanceModifier.fillMaxSize().background(ColorProvider(Color(0xFF132923))).padding(10.dp)) {
-            Text(title, style=TextStyle(color=white,fontWeight=FontWeight.Bold,fontSize=15.sp),maxLines=2)
+        val ink = ColorProvider(Color(0xFF183B31))
+        val secondary = ColorProvider(Color(0xFF53645B))
+        val divider = ColorProvider(Color(0xFFE0DFD5))
+        Column(GlanceModifier.fillMaxSize().background(ColorProvider(Color(0xFFFFFCF4))).padding(10.dp)) {
+            Text(title, style=TextStyle(color=ink,fontWeight=FontWeight.Bold,fontSize=15.sp),maxLines=2)
             val verses=data?.optJSONArray("ayahs")
             if (verses == null || verses.length()==0) {
-                Text(if (!configured) "Open setup and enter your widget token." else if (updated==0L) "Waiting for Sabaq…" else "No Sabaq saved.",style=TextStyle(color=white),modifier=GlanceModifier.defaultWeight())
+                Text(if (!configured) "Open setup and enter your widget token." else if (updated==0L) "Waiting for Sabaq…" else "No Sabaq saved.",style=TextStyle(color=ink),modifier=GlanceModifier.defaultWeight())
             } else {
                 LazyColumn(modifier=GlanceModifier.defaultWeight().fillMaxWidth()) {
                     items(verses.length()) { i ->
                         val ayah=verses.getJSONObject(i)
                         val arabic=ayah.optString("text")
-                        Text("‏"+arabic+"  ۝"+ayah.optInt("number"),
-                            modifier=GlanceModifier.fillMaxWidth().padding(vertical=5.dp),
-                            style=TextStyle(color=white,fontSize=20.sp,textAlign=TextAlign.End))
+                        Column(GlanceModifier.fillMaxWidth().padding(vertical=7.dp)) {
+                            Text("‏"+arabic+"  ۝"+ayah.optInt("number"),
+                                modifier=GlanceModifier.fillMaxWidth(),
+                                style=TextStyle(color=ink,fontSize=20.sp,textAlign=TextAlign.End))
+                            Spacer(GlanceModifier.height(5.dp))
+                            val meaning=ayah.optString("translationMs").takeIf { it.isNotBlank() && it != "null" }
+                            Text(meaning ?: "Terjemahan belum tersedia.",
+                                modifier=GlanceModifier.fillMaxWidth(),
+                                style=TextStyle(color=secondary,fontSize=14.sp,textAlign=TextAlign.Start))
+                            Spacer(GlanceModifier.height(9.dp))
+                            if(i<verses.length()-1) Spacer(GlanceModifier.fillMaxWidth().height(1.dp).background(divider))
+                        }
                     }
                 }
             }
+            if (data != null) Text("Terjemahan: Abdullah Muhammad Basmeih", style=TextStyle(color=secondary,fontSize=10.sp),maxLines=1)
             val stamp=if(updated>0) DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(Date(updated)) else "Not yet synced"
-            Text(if(error!=null) "$error · cached: $stamp" else stamp, style=TextStyle(color=white,fontSize=10.sp),maxLines=2)
+            Text(if(error!=null) "$error · cached: $stamp" else stamp, style=TextStyle(color=secondary,fontSize=10.sp),maxLines=2)
             Row {
                 Button("Refresh",actionRunCallback<RefreshAction>())
                 Spacer(GlanceModifier.width(6.dp))

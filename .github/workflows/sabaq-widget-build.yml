@@ -1,7 +1,7 @@
 name: Build Sabaq widget
 on:
   push:
-    branches: [feature/sabaq-android-widget]
+    branches: [feature/sabaq-android-widget, feature/sabaq-widget-light-malay]
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
         with:
           packages: 'platforms;android-35 build-tools;35.0.0'
           log-accepted-android-sdk-licenses: 'false'
-      - run: gradle --no-daemon :app:assembleDebug
+      - run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
         working-directory: MT_AndroidWidget
       - uses: actions/upload-artifact@v4
         with:

@@ -38,9 +38,19 @@ class RefreshWorker(context: Context, params: WorkerParameters): CoroutineWorker
                                 val list = sabaq.getJSONArray("ayahs")
                                 require(list.length() in 1..286)
                                 for (i in 0 until list.length()) { require(list.getJSONObject(i).getString("text").isNotBlank()); list.getJSONObject(i).getInt("number") }
+                                // Malay source is public; never forward the private tracker token.
+                                MalayTranslation.copyCached(sabaq, Settings.view(c)["payload"] as? String)
+                                if (!MalayTranslation.complete(sabaq)) {
+                                    try { MalayTranslation.applyPage(sabaq, MalayTranslation.fetchPage(sabaq.getInt("page"))) }
+                                    catch (_: Exception) { /* Arabic is still useful if the translation provider is unavailable. */ }
+                                }
+                                val missing = !MalayTranslation.complete(sabaq)
+                                Settings.result(c, generation, json.toString(), if (missing) "Terjemahan belum tersedia" else null)
+                                if (missing) Result.retry() else Result.success()
+                            } else {
+                                Settings.result(c, generation, json.toString(), null)
+                                Result.success()
                             }
-                            Settings.result(c, generation, body, null)
-                            Result.success()
                         }
                         401 -> { Settings.result(c,generation,null,"Token not accepted; check setup"); Result.failure() }
                         else -> { Settings.result(c,generation,null,"Refresh unavailable"); Result.retry() }
