@@ -6,7 +6,6 @@ import android.content.Intent
 import android.net.Uri
 import android.text.InputType
 import android.widget.*
-import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancel
@@ -25,14 +24,14 @@ class MainActivity:Activity() {
             try {
                 Settings.save(this,token.text.toString().trim());token.text.clear()
                 messages.text="Configured. Add the Sabaq Widget to your home screen."
-                scope.launch { SabaqWidget().updateAll(this@MainActivity) }
+                scope.launch { refreshWidgets(this@MainActivity) }
                 RefreshWorker.schedule(this);RefreshWorker.refresh(this)
             } catch (_:Exception) { messages.text="Enter a valid 64-character hexadecimal token." }
         })
         content.addView(btn("Open Murajaah Tracker") { startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(Settings.TRACKER))) })
         content.addView(btn("Clear token and cache") {
             Settings.clear(this);RefreshWorker.cancel(this)
-            scope.launch { SabaqWidget().updateAll(this@MainActivity) }
+            scope.launch { refreshWidgets(this@MainActivity) }
             messages.text="Widget data cleared."
         })
         setContentView(ScrollView(this).apply { addView(content) })

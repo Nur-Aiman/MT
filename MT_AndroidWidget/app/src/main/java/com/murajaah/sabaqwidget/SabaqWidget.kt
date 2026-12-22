@@ -3,6 +3,11 @@ package com.murajaah.sabaqwidget
 import android.content.Context
 import android.appwidget.AppWidgetManager
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.glance.appwidget.state.updateAppWidgetState
+import java.util.UUID
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -23,13 +28,13 @@ import java.util.Date
 class SabaqWidget: GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val p = Settings.prefs(context)
-        val payload = p.getString("payload", null)
-        val data = runCatching { JSONObject(payload ?: "{}").optJSONObject("sabaq") }.getOrNull()
-        val updated = p.getLong("updated",0)
-        val error = p.getString("error",null)
-        val configured = p.contains("token")
-        provideContent { Content(data, updated, error, configured) }
+        provideContent {
+            // React to refreshes while a Glance composition is already running.
+            val revision = currentState<Preferences>()[revisionKey]
+            val snapshot = remember(revision) { Settings.view(context) }
+            val data = runCatching { JSONObject(snapshot["payload"] as? String ?: "{}").optJSONObject("sabaq") }.getOrNull()
+            Content(data, snapshot["updated"] as? Long ?: 0L, snapshot["error"] as? String, snapshot["configured"] == true)
+        }
     }
 
     @Composable private fun Content(data: JSONObject?, updated: Long, error: String?, configured:Boolean) {
@@ -75,4 +80,15 @@ class SabaqReceiver:GlanceAppWidgetReceiver() {
         RefreshWorker.schedule(context)
     }
     override fun onDisabled(context: Context) { super.onDisabled(context); RefreshWorker.cancel(context) }
+}
+
+// The revision is only a change marker; the secret and verse cache remain in private preferences.
+private val revisionKey = stringPreferencesKey("cache_revision")
+suspend fun refreshWidgets(context:Context) {
+    val widget = SabaqWidget()
+    val revision = UUID.randomUUID().toString()
+    GlanceAppWidgetManager(context).getGlanceIds(SabaqWidget::class.java).forEach { id ->
+        updateAppWidgetState(context,id) { it[revisionKey] = revision }
+        widget.update(context,id)
+    }
 }

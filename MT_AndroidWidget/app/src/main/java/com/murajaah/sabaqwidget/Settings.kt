@@ -31,6 +31,10 @@ object Settings {
         check(prefs(c).edit().putString("token", encrypted).putString("generation", UUID.randomUUID().toString())
             .remove("payload").remove("updated").remove("error").commit())
     }
+    @Synchronized fun view(c: Context): Map<String, Any?> {
+        val p = prefs(c)
+        return mapOf("payload" to p.getString("payload", null), "updated" to p.getLong("updated", 0L), "error" to p.getString("error", null), "configured" to p.contains("token"))
+    }
     @Synchronized fun clear(c: Context) {
         check(prefs(c).edit().clear().commit())
     }

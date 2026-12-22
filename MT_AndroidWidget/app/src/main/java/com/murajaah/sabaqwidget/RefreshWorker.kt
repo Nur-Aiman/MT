@@ -2,7 +2,6 @@ package com.murajaah.sabaqwidget
 
 import android.content.Context
 import androidx.work.*
-import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -15,7 +14,7 @@ class RefreshWorker(context: Context, params: WorkerParameters): CoroutineWorker
         val c = applicationContext
         val credentials = try { Settings.credentials(c) } catch (_: Exception) { null }
         if (credentials == null) {
-            SabaqWidget().updateAll(c)
+            refreshWidgets(c)
             return Result.success()
         }
         val (generation, token) = credentials
@@ -52,7 +51,7 @@ class RefreshWorker(context: Context, params: WorkerParameters): CoroutineWorker
                 Result.retry()
             }
         }
-        SabaqWidget().updateAll(c)
+        refreshWidgets(c)
         return result
     }
     companion object {
