@@ -5,6 +5,7 @@ const moment = require('moment-timezone')
 const { query, pool } = require('../config/database')
 const nodemailer = require('nodemailer')
 const googleCalendar = require('../config/googleCalendar')
+const { createSabaqWidgetHandler } = require('../services/sabaqWidget')
 
 const getUserId = (req) => {
   const raw =
@@ -655,6 +656,9 @@ router.post('/sabaqtracker/add', async (req, res) => {
     res.status(500).json({ message: 'Server Error' })
   }
 })
+
+// Narrow, read-only Android widget route; disabled until explicitly configured.
+router.get('/sabaqtracker/widget', createSabaqWidgetHandler({ pool, axios }))
 
 // @desc Get Latest Sabaq Info
 // @route GET /murajaah/sabaqtracker/latest?user_id=1
