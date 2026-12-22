@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import AddSurahModal from '../components/AddSurahModal'
 import SabaqModal from '../components/SabaqModal'
 import LoginModal from '../components/LoginModal'
@@ -275,6 +275,7 @@ function SurahList() {
   const youtubeEndedHandlerRef = useRef(null)
 
   const navigate = useNavigate()
+  const location = useLocation()
 
   // ✅ get auth once (memo)
   const auth = useMemo(() => {
@@ -286,6 +287,17 @@ function SurahList() {
   }, [])
 
   const userId = auth?.user_id
+
+  // Read-only deep link for the Android widget. Consume it once for signed-in users.
+  useEffect(() => {
+    if (!userId) return
+    const params = new URLSearchParams(location.search)
+    if (params.get('sabaq') !== '1') return
+    setIsSabaqModalOpen(true)
+    params.delete('sabaq')
+    const search = params.toString()
+    navigate({ pathname: location.pathname, search: search ? `?${search}` : '' }, { replace: true })
+  }, [userId, location.pathname, location.search, navigate])
 
   // ✅ protect route: if not logged in, go back to login page
   useEffect(() => {
