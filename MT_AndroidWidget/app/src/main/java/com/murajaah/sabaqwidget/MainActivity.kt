@@ -14,7 +14,8 @@ class MainActivity:Activity() {
     private val scope=MainScope()
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
-        val content=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(32,32,32,32) }
+        val padding = (16 * resources.displayMetrics.density).toInt()
+        val content=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(padding,padding,padding,padding) }
         val info=TextView(this).apply { text="Sabaq Widget\nEnter the private read-only widget token configured on your tracker server, then add the widget from your home screen. The token is not your login PIN." }
         val token=EditText(this).apply { hint="64-character widget token"; inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; importantForAutofill=android.view.View.IMPORTANT_FOR_AUTOFILL_NO }
         val messages=TextView(this)
@@ -34,7 +35,17 @@ class MainActivity:Activity() {
             scope.launch { refreshWidgets(this@MainActivity) }
             messages.text="Widget data cleared."
         })
-        setContentView(ScrollView(this).apply { addView(content) })
+        val scroll = ScrollView(this).apply { addView(content) }
+        // Android 15+ lays out edge-to-edge by default: avoid status/navigation bars and foldable cutouts.
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            scroll.setOnApplyWindowInsetsListener { view, insets ->
+                val safe = insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
+                view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+                insets
+            }
+        }
+        setContentView(scroll)
+        scroll.requestApplyInsets()
     }
     override fun onDestroy() { scope.cancel();super.onDestroy() }
 }
