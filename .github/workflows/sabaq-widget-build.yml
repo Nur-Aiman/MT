@@ -1,0 +1,33 @@
+name: Build Sabaq widget
+on:
+  push:
+    branches: [feature/sabaq-android-widget]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  widget:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node --test MT_BE/test/sabaqWidget.test.js
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - run: gradle --no-daemon :app:assembleDebug
+        working-directory: MT_AndroidWidget
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sabaq-Widget-debug
+          path: MT_AndroidWidget/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
