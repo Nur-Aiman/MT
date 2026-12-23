@@ -13,12 +13,14 @@ const countArabicLetters = (input) => {
   return s.length;
 };
 
-const fetchPageAyahs = async (pageNumber) => {
-  const res = await fetch(`https://api.alquran.cloud/v1/page/${pageNumber}/quran-uthmani`);
+const fetchPageAyahs = async (pageNumber, signal) => {
+  const res = await fetch(`https://api.alquran.cloud/v1/page/${pageNumber}/quran-uthmani`, { signal });
   const json = await res.json();
   if (!res.ok || !json?.data?.ayahs) throw new Error('Failed to fetch mushaf page');
   return json.data.ayahs.map(a => ({
     surah: a.surah.number,
+    chapterName: a.surah.englishName,
+    page: a.page || Number(pageNumber),
     verse: a.numberInSurah,
     text: a.text,
     letters: countArabicLetters(a.text),
@@ -640,12 +642,6 @@ const SabaqModal = ({ isOpen, onClose, userId }) => {
             murajaah_20_times: Number.isFinite(data.murajaah_20_times) ? data.murajaah_20_times : 0,
           }));
 
-          setTimeout(() => autoPopulateFromInputs(
-            data.chapter_number,
-            data.page,
-            data.section,
-            data.verse
-          ), 0);
         }
       } catch (e) {
         // ignore
@@ -657,19 +653,25 @@ const SabaqModal = ({ isOpen, onClose, userId }) => {
   // auto-populate when user changes chapter/page/section
   useEffect(() => {
     if (!isOpen) return;
-    if (!formData.chapter_number || !formData.page || !formData.section) return;
-    // If user typed all three, derive range
-    autoPopulateFromInputs(formData.chapter_number, formData.page, formData.section);
+    if (!formData.chapter_number || !formData.page || !formData.section) {
+      setLoadingAuto(false);
+      return;
+    }
+    // Ignore a page response if the user has moved to another selection.
+    const controller = new AbortController();
+    autoPopulateFromInputs(formData.chapter_number, formData.page, formData.section, controller.signal);
+    return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formData.chapter_number, formData.page, formData.section]);
+  }, [isOpen, formData.chapter_number, formData.page, formData.section]);
 
-  const autoPopulateFromInputs = async (chapterNum, pageNum, sectionIdx, existingVerseRange) => {
+  const autoPopulateFromInputs = async (chapterNum, pageNum, sectionIdx, signal) => {
   try {
     setLoadingAuto(true);
     setErrorText('');
 
     // 1️⃣ Fetch page + build sections (non-empty only)
-    const pageAyahs = await fetchPageAyahs(pageNum);
+    const pageAyahs = await fetchPageAyahs(pageNum, signal);
+    if (signal.aborted) return;
     const sectionsAll = divideIntoFiveSections(pageAyahs); // returns up to 5 sections
     const sections = sectionsAll.filter(sec => sec.ayahs.length);
     const totalLettersOnPage = pageAyahs.reduce((s, a) => s + a.letters, 0);
@@ -678,15 +680,8 @@ const SabaqModal = ({ isOpen, onClose, userId }) => {
     const chapterNumStr = String(chapterNum);
     const filteredBySurah = pageAyahs.filter(a => String(a.surah) === chapterNumStr);
 
-    // 3️⃣ Fetch chapter name
-    let chapterName = '';
-    if (filteredBySurah.length) {
-      const nameRes = await fetch(`https://api.alquran.cloud/v1/surah/${chapterNum}`);
-      const nameJson = await nameRes.json();
-      if (nameRes.ok && nameJson?.data?.englishName) {
-        chapterName = nameJson.data.englishName;
-      }
-    }
+    // The page response already contains chapter metadata and Arabic text.
+    const chapterName = filteredBySurah[0]?.chapterName || '';
 
     // 4️⃣ Determine selected sections
     let selected = parseSections(sectionIdx);
@@ -734,70 +729,35 @@ const SabaqModal = ({ isOpen, onClose, userId }) => {
       verse: `${begin} - ${end}`,
     }));
 
-    // 7️⃣ Display verse range preview
-    await showVersesForRange(chapterNum, begin, end, pageNum, totalLettersOnPage, sections);
+    // 7️⃣ Build the preview from the same page data used to derive the range.
+    // This avoids a second, redundant request through the verse API.
+    const mapped = filteredBySurah
+      .filter(a => a.verse >= begin && a.verse <= end)
+      .map(a => ({
+        text: a.text,
+        numberInSurah: a.verse,
+        page: a.page,
+        letterCount: a.letters,
+      }));
+    setVerses(mapped);
+    setTotalLetters(mapped.reduce((sum, a) => sum + a.letterCount, 0));
+    setVersePages([...new Set(mapped.map(a => a.page))]);
+    setShowVerses(mapped.length > 0);
     setPageDetails({ totalLettersOnPage, sections });
+    setPageChapterRange(filteredBySurah.length ? {
+      page: Number(pageNum),
+      begin: filteredBySurah[0].verse,
+      end: filteredBySurah[filteredBySurah.length - 1].verse,
+    } : null);
 
   } catch (e) {
+    if (signal.aborted) return;
     console.error(e);
     setErrorText('Failed to auto-populate from inputs. Please check chapter/page/section.');
   } finally {
-    setLoadingAuto(false);
+    if (!signal.aborted) setLoadingAuto(false);
   }
 };
-
-
-
-  const showVersesForRange = async (surah, beginning, ending, pageNumFromInput, totalLettersOnPage, sections) => {
-    const url = `${HOST}/murajaah/surah/${surah}?beginning=${beginning}&ending=${ending}`;
-    const res = await fetch(url);
-    const data = await res.json();
-
-    if (!res.ok || !data?.data?.ayahs?.length) {
-      setShowVerses(false);
-      setVerses([]);
-      setTotalLetters(0);
-      setVersePages([]);
-      return;
-    }
-
-    const mapped = data.data.ayahs.map(ayah => ({
-      text: ayah.text,
-      numberInSurah: ayah.numberInSurah,
-      page: ayah.page,
-      letterCount: countArabicLetters(ayah.text),
-    }));
-
-    const total = mapped.reduce((s, a) => s + a.letterCount, 0);
-    const pages = [...new Set(mapped.map(a => a.page))];
-
-    setVerses(mapped);
-    setTotalLetters(total);
-    setVersePages(pages);
-    setShowVerses(true);
-
-    // if single page, ensure pageDetails is aligned
-    if (pages.length === 1) {
-  const pageAyahs = await fetchPageAyahs(pages[0]);
-  const lettersPage = pageAyahs.reduce((s, a) => s + a.letters, 0);
-  setPageDetails({ totalLettersOnPage: lettersPage, sections: divideIntoFiveSections(pageAyahs) });
-
-  // 🔸 compute begin/end verse for the selected surah on this page
-  const chapterNumStr = String(surah);
-  const onThisPageForSurah = pageAyahs.filter(a => String(a.surah) === chapterNumStr);
-  if (onThisPageForSurah.length) {
-    const beginV = onThisPageForSurah[0].verse;
-    const endV   = onThisPageForSurah[onThisPageForSurah.length - 1].verse;
-    setPageChapterRange({ page: pages[0], begin: beginV, end: endV });
-  } else {
-    setPageChapterRange(null);
-  }
-} else {
-  setPageDetails({ totalLettersOnPage: 0, sections: [] });
-  setPageChapterRange(null);
-}
-
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
