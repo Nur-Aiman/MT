@@ -1,0 +1,5 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp" android:minHeight="240dp"
+    android:minResizeWidth="220dp" android:minResizeHeight="200dp"
+    android:resizeMode="horizontal|vertical" android:updatePeriodMillis="0"
+    android:initialLayout="@layout/tahajjud_loading" android:widgetCategory="home_screen"/>

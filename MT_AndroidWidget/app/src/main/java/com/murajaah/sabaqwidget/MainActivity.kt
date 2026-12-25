@@ -20,6 +20,8 @@ class MainActivity:Activity() {
         val token=EditText(this).apply { hint="64-character widget token"; inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; importantForAutofill=android.view.View.IMPORTANT_FOR_AUTOFILL_NO }
         val messages=TextView(this)
         fun btn(label:String,action:()->Unit)=Button(this).apply { text=label;setOnClickListener { action() } }
+        content.addView(TextView(this).apply { text="Quran Widgets\nAdd Sabaq or Tahajjud from your home screen." })
+        content.addView(btn("Tahajjud settings") { startActivity(Intent(this, TahajjudSettingsActivity::class.java)) })
         content.addView(info);content.addView(token);content.addView(messages)
         content.addView(btn("Save and refresh") {
             try {

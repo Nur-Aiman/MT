@@ -1,7 +1,7 @@
-name: Build Sabaq widget
+name: Build Quran widgets
 on:
   push:
-    branches: [feature/sabaq-android-widget, feature/sabaq-widget-light-malay]
+    branches: [feature/sabaq-android-widget, feature/sabaq-widget-light-malay, feature/tahajjud-widget]
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,7 +31,7 @@ jobs:
         working-directory: MT_AndroidWidget
       - uses: actions/upload-artifact@v4
         with:
-          name: Sabaq-Widget-debug
+          name: Quran-Widgets-debug
           path: MT_AndroidWidget/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
